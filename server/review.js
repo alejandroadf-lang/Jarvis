@@ -113,6 +113,7 @@ Then one sentence of reason. Veto only for those specific problems; a message th
     const spec = leafSpec() || MODELS.frontier;
     const response = await createMessage(anthropic, spec, {
       max_tokens: 200,
+      effort: 'low',
       system: 'You review outbound actions for a small company. You are terse and you do not hedge.',
       messages: [{ role: 'user', content: prompt }],
     });
@@ -121,6 +122,13 @@ Then one sentence of reason. Veto only for those specific problems; a message th
       .map((block) => block.text)
       .join(' ')
       .trim();
+
+    // No verdict is not an approval. The policy for a reviewer that cannot answer is
+    // to let the action through (below), but it must be recorded as unreviewed.
+    if (!text) {
+      console.error(`CEO review returned no verdict (stopped: ${response?.stop_reason}), approving by default.`);
+      return { approved: true, reason: '', reviewed: false };
+    }
 
     if (VETO.test(text)) {
       return { approved: false, reason: text.replace(VETO, '').replace(/^[\s—:-]+/, '').trim(), reviewed: true };

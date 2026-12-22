@@ -215,7 +215,7 @@ test('when every provider fails, the Anthropic error is what surfaces', async ()
   // to run on — not whichever backup happened to fail last.
   await assert.rejects(
     () => runAgent({ anthropic, agents, agentId: 'solo', messages: [{ role: 'user', content: 'hi' }] }),
-    /credit balance/
+    /credit balance.*Backups tried and failed too: .*Gemini \(500\)/s
   );
 });
 

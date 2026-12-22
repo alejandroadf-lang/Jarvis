@@ -326,6 +326,14 @@ function tierRefusedRequest(err) {
  * provider had already failed (the founder's WhatsApp, 2026-09-28, "Failed
  * after 56s"). Both paths build the request here so they cannot drift again.
  */
+// Thinking is always on for the current Claude models, and it is spent out of
+// max_tokens before a word of the answer is written. Every ceiling in this app
+// was chosen for the length of an *answer*, so thinking gets room of its own on
+// top. Without it a 200-token verdict came back empty (review.js read that as
+// "no veto" and waved the message through), and a 4096-token pitch was used up
+// before the tool call. Billed as generated, so unused room costs nothing.
+const thinkingRoom = (effort) => (effort === 'low' ? 2000 : 12_000);
+
 function sendToAnthropic(anthropic, params, model) {
   const { effort, ...rest } = params;
   // MCP requires the beta endpoint and its flag; everything else uses the
@@ -335,6 +343,7 @@ function sendToAnthropic(anthropic, params, model) {
     ...rest,
     messages: forAnthropic(rest.messages),
     model,
+    max_tokens: rest.max_tokens + thinkingRoom(effort),
     // Adaptive thinking with a per-role effort level. A leaf answering a
     // bounded question does not need to deliberate; an orchestrator
     // deciding what the company does is where thinking earns its cost.
@@ -342,6 +351,11 @@ function sendToAnthropic(anthropic, params, model) {
     ...(effort ? { output_config: { effort } } : {}),
   });
 }
+
+// `tool_choice: none` keeps the tool list in a Claude request while forbidding a
+// call. The other clients have no such switch, so for them the same thing is said
+// by not offering the tools.
+const toolsToOffer = (params) => (params.tool_choice?.type === 'none' ? undefined : params.tools);
 
 async function failOverToBackup(anthropic, modelSpec, params, err) {
   const tierCannotServe = modelSpec.provider !== 'anthropic' && tierRefusedRequest(err);
@@ -398,7 +412,7 @@ async function failOverToBackup(anthropic, modelSpec, params, err) {
     .sort((a, b) => Number(isFreeSpec(MODELS[b.tier])) - Number(isFreeSpec(MODELS[a.tier])));
   if (!candidates.length) throw err;
 
-  let lastError = err;
+  const refusals = [];
   for (const provider of candidates) {
     try {
       console.warn(`Anthropic unavailable (${err.message}); trying ${provider.name} for this call.`);
@@ -414,7 +428,7 @@ async function failOverToBackup(anthropic, modelSpec, params, err) {
         // carry tools and is now simply wrong. The swap is still recorded for
         // SPEND by recordFallback below; it is a provider change, not a loss of
         // the team.
-        tools: params.tools,
+        tools: toolsToOffer(params),
       });
       // Priced on the tier that actually ran, not the Anthropic one that
       // failed, so the spend cap meters what was really spent.
@@ -428,14 +442,16 @@ async function failOverToBackup(anthropic, modelSpec, params, err) {
       return response;
     } catch (backupErr) {
       console.error(`${provider.name} could not answer either: ${backupErr.message}`);
-      lastError = backupErr;
+      refusals.push(`${provider.name} (${backupErr.status || 'no response'})`);
     }
   }
 
   // Every backup failed too. The original Anthropic error is the more useful
   // one to surface — it's the provider the company is actually meant to run
-  // on, and its message names something the founder can act on.
-  console.error(`All backup providers failed; surfacing the original error. Last was: ${lastError.message}`);
+  // on, and its message names something the founder can act on. The backups are
+  // named after it: three weeks of failed work sessions read as "Claude is out of
+  // credit" when every other account had failed as well.
+  err.message += ` [Backups tried and failed too: ${refusals.join(', ')}]`;
   throw err;
 }
 
@@ -470,7 +486,7 @@ export async function createMessage(anthropic, modelSpec, params) {
     // DeepSeek or Gemini would answer without ever delegating — the exact
     // silent failure canUseAlternativeModel used to prevent by refusing to
     // route it at all.
-    tools: params.tools,
+    tools: toolsToOffer(params),
   };
 
   // Table-driven rather than a chain of ifs, because the chain had no branch
@@ -772,6 +788,20 @@ export async function runAgent({
       console.error('Could not record search queries:', err.message);
     }
 
+    // A long web search stops part-way and hands back what it has so far. That is
+    // not an answer: sent back unchanged, the search carries on where it left off.
+    if (response.stop_reason === 'pause_turn') {
+      working.push({ role: 'assistant', content: response.content });
+      continue;
+    }
+
+    // Declined by Claude's safety checks. Asking again gets the same answer, and
+    // "I ran out of room" would send the founder looking for the wrong problem.
+    if (response.stop_reason === 'refusal') {
+      finalText = `Claude's safety checks declined this one${response.stop_details?.category ? ` (${response.stop_details.category})` : ''}. Nothing was done. Rephrase it, or ask for a different part of it.`;
+      break;
+    }
+
     const toolUses = response.content.filter((block) => block.type === 'tool_use');
 
     if (response.stop_reason !== 'tool_use' || toolUses.length === 0) {
@@ -948,13 +978,22 @@ export async function runAgent({
   // answer — the round budget ran out mid-delegation, or a response spent its
   // whole token budget on tool calls. The agent has usually done the work by
   // this point and simply never got to write it up, so asking once more with
-  // the tools removed turns "I can't" into the answer it already had.
+  // tool calls switched off turns "I can't" into the answer it already had.
+  //
+  // Switched off, not removed. The conversation carries Claude's thinking from the
+  // earlier rounds, and the 5.6 models refuse it (400) if the tool list has changed
+  // since. Removing them had a second cost: a prompt that says "call present_pitch"
+  // sent with no such tool makes Claude write the call out as text, which is what
+  // the failed pitch emails contained.
   if (!finalText) {
     try {
       const closing = await withSpendContext({ agentId: agent.id }, () =>
         createMessage(anthropic, modelSpec, {
           max_tokens: tokenBudget,
           system,
+          effort: isLeaf ? LEAF_EFFORT : ORCHESTRATOR_EFFORT,
+          ...mcpFields,
+          ...(tools.length ? { tools, tool_choice: { type: 'none' } } : {}),
           messages: [
             ...working,
             {

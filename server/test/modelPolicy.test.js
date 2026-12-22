@@ -121,7 +121,7 @@ test('Gemini is free by default, stops being free the day real prices are set, a
   assert.equal(free.provider, 'gemini');
   const agent = { id: 'ceo', reports: ['a'], actions: [], serverTools: [] };
   assert.equal(models.resolveModelForAgent(agent, false).provider, 'gemini', 'an orchestrator that would have run on Claude runs on the free model');
-  const researcher = { id: 'market_researcher', reports: [], actions: [], serverTools: [{ type: 'web_search_20260209', name: 'web_search' }] };
+  const researcher = { id: 'market_researcher', reports: [], actions: [], serverTools: [{ type: 'web_search_20260318', name: 'web_search' }] };
   assert.equal(models.resolveModelForAgent(researcher, false).provider, 'gemini', 'and so does an agent built around web search (it loses the search, and is told so)');
 });
 

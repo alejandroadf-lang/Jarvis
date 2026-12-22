@@ -266,3 +266,16 @@ test('the prompt carries the venture objectives', async () => {
   const text = JSON.stringify(sentBody);
   assert.match(text, /EUR 2000 MRR/);
 });
+
+test('a reviewer that returns no verdict is recorded as unreviewed, not as an approval', async () => {
+  const saved = process.env.OPENROUTER_API_KEY;
+  delete process.env.OPENROUTER_API_KEY;
+  try {
+    const anthropic = { messages: { create: async () => ({ stop_reason: 'max_tokens', content: [{ type: 'thinking', thinking: '', signature: 's' }], usage: { input_tokens: 1, output_tokens: 1 } }) } };
+    const venture = ventures.createVenture({ title: 'Silent Reviewer', oneLiner: 'x', proposedBy: 'venture_partner' });
+    const verdict = await review.reviewOutbound({ anthropic, venture, action: 'email', summary: 'hello' });
+    assert.deepEqual(verdict, { approved: true, reason: '', reviewed: false });
+  } finally {
+    if (saved !== undefined) process.env.OPENROUTER_API_KEY = saved;
+  }
+});

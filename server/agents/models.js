@@ -42,12 +42,12 @@ export const MODELS = {
   // newest model an account can call moves faster than this file is edited (the
   // daily briefing's model check reports it). Moving to a newer model means
   // setting its price beside it, or the spend meter mis-counts the company's
-  // biggest cost. Sonnet 5.5 is the default now: it is priced the same as Sonnet 5
+  // biggest cost. Sonnet 5.6 is the default now: it is priced the same as 5.5 and 5
   // ($2 in / $10 out per million tokens), so the move costs nothing on the meter.
   [DEFAULT_TIER]: {
     provider: 'anthropic',
     get model() {
-      return (process.env.ANTHROPIC_MODEL || '').trim() || 'claude-sonnet-5-5';
+      return (process.env.ANTHROPIC_MODEL || '').trim() || 'claude-sonnet-5-6';
     },
     get inputPricePerMTok() {
       return numberFromEnv('ANTHROPIC_INPUT_PRICE_PER_MTOK', 2.0);

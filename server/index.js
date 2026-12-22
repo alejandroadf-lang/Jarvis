@@ -208,7 +208,9 @@ app.post('/api/chat', async (req, res) => {
       // The same model (and ANTHROPIC_MODEL override) the agents use, so one
       // variable moves the whole company when a newer model is worth it.
       model: MODELS[DEFAULT_TIER].model,
-      max_tokens: 1024,
+      // Thinking comes out of the same allowance, so 1024 could be gone before a word.
+      max_tokens: 8000,
+      output_config: { effort: 'low' },
       system: SYSTEM_PROMPT,
       messages: history,
     });
@@ -227,7 +229,10 @@ app.post('/api/chat', async (req, res) => {
       .map((block) => block.text)
       .join('\n');
 
-    history.push({ role: 'assistant', content: reply });
+    // An empty turn is refused by the API on the *next* message, which would break
+    // the conversation for good; said out loud instead.
+    if (!reply) res.write(finalMessage.stop_reason === 'refusal' ? "Claude's safety checks declined that one. Try rephrasing it." : 'I had nothing to say to that. Try asking again.');
+    history.push({ role: 'assistant', content: reply || '(no answer)' });
     const trimmed = trimHistory(history);
     sessions.set(sessionId, trimmed);
     saveSession('jarvis', sessionId, trimmed);

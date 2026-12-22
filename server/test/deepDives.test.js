@@ -48,7 +48,7 @@ function delegatingAnthropic(onCall = () => {}) {
         calls += 1;
         onCall(calls);
         // Keeps asking for another consultation, forever, unless stopped.
-        if (params.tools?.length) {
+        if (params.tools?.length && params.tool_choice?.type !== 'none') {
           return {
             stop_reason: 'tool_use',
             content: [{ type: 'tool_use', id: `tu_${calls}`, name: 'consult_aide', input: { task: 'look' } }],

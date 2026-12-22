@@ -79,8 +79,10 @@ export function buildKpis(sc, { now = new Date(), engineering = null, benchmark 
   const target = mrr < 10_000 ? 10_000 : MRR_GOAL;
   const gap = Math.max(1, target - mrr);
   // A list nobody has spoken to is not yet a pipeline: value counts as coverage
-  // only once someone has been contacted or has moved past "lead".
-  const worked = sc.ventures.reduce((n, v) => n + Object.entries(v.pipe.byStage).filter(([k]) => k !== 'lead' && k !== 'paying').reduce((a, [, c]) => a + c, 0), 0)
+  // only once someone has been contacted or has moved past "lead". Moving to "lost"
+  // is not that: one contact struck off the list, with no email ever sent, showed
+  // 66,000 a month of pipeline as ON TRACK for weeks (December 2026).
+  const worked = sc.ventures.reduce((n, v) => n + Object.entries(v.pipe.byStage).filter(([k]) => !['lead', 'paying', 'lost'].includes(k)).reduce((a, [, c]) => a + c, 0), 0)
     + raw.reduce((n, v) => n + (v.sentEmails || []).length, 0);
   const cover = open / gap;
   add({

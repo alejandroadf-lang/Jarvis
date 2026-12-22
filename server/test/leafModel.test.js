@@ -69,7 +69,7 @@ test('without an Anthropic key, or with LEAVES_ON_CLAUDE=false, the specialist g
 test('managers and agents that search the web stay on the main Claude model', () => {
   process.env.ANTHROPIC_API_KEY = 'a-test';
   assert.equal(resolveModelForAgent({ id: 'ceo', reports: ['a'], actions: [], serverTools: [] }, false).model, MODELS[DEFAULT_TIER].model);
-  const searcher = { ...pinned, serverTools: [{ type: 'web_search_20260209', name: 'web_search' }] };
+  const searcher = { ...pinned, serverTools: [{ type: 'web_search_20260318', name: 'web_search' }] };
   assert.equal(resolveModelForAgent(searcher, false).model, MODELS[DEFAULT_TIER].model);
 });
 

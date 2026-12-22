@@ -58,8 +58,9 @@ export function panelMembers({ anthropic } = {}) {
     // with more room. It does not turn thinking off to make room: newer Claude
     // models refuse `thinking: {type: "disabled"}` with a 400, which is what the
     // first version of this retry sent, and the briefing lost Claude's answer to it
-    // every morning. A larger ceiling costs nothing unless it is used.
-    { name: 'Claude', tier: DEFAULT_TIER, retryEmpty: true, create: (p) => anthropic.messages.create({ model: p.model, system: p.system, messages: p.messages, max_tokens: p.maxTokens }) },
+    // every morning. A larger ceiling costs nothing unless it is used. Effort is
+    // stated because its default moved between models (high on 5.5, medium on 5.6).
+    { name: 'Claude', tier: DEFAULT_TIER, retryEmpty: true, create: (p) => anthropic.messages.create({ model: p.model, system: p.system, messages: p.messages, max_tokens: p.maxTokens, output_config: { effort: 'medium' } }) },
   ];
   const add = (name, tier, configured, create) => configured() && members.push({ name, tier, create: (p) => create({ model: p.model, system: p.system, messages: p.messages, maxTokens: p.maxTokens }) });
   add('OpenAI', OPENAI_TIER, isOpenAIConfigured, openai);

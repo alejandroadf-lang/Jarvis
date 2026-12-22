@@ -121,5 +121,7 @@ test('a pipeline nobody has been contacted in is never on track, and a price in 
   const cov = by(k, 'Pipeline coverage');
   assert.match(cov.display, /but nobody has been contacted yet, so none of it is qualified/);
   assert.equal(cov.status, 'watch', 'well over 3x on paper, but every contact is an untouched lead');
+  ventures.updatePipeline(a.id, { handle: 'cold0', stage: 'lost' });
+  assert.equal(by(build().k, 'Pipeline coverage').status, 'watch', 'striking a name off the list is not contacting it');
   assert.match(by(k, 'Customers the goal needs').display, /at USD 29\/month \(not converted to €\)/);
 });

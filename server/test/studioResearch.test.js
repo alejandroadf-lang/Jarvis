@@ -54,8 +54,8 @@ after(() => {
 test('the search tool version is current, not the stale pin', () => {
   // web_fetch was current while web_search sat eighteen months behind on the
   // single highest-leverage tool the company owns.
-  assert.equal(WEB_SEARCH.type, 'web_search_20260209');
-  assert.equal(WEB_FETCH.type, 'web_fetch_20260209');
+  assert.equal(WEB_SEARCH.type, 'web_search_20260318');
+  assert.equal(WEB_FETCH.type, 'web_fetch_20260318');
 });
 
 test('the lookup budget is far above the four it was', () => {

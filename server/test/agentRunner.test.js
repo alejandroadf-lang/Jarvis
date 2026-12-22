@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { runAgent, isRetryableError, buildSystemBlocks, systemBlocksToText } from '../agents/agentRunner.js';
+import { runAgent, createMessage, isRetryableError, buildSystemBlocks, systemBlocksToText } from '../agents/agentRunner.js';
+import { MODELS } from '../agents/models.js';
 
 // runAgent records real spend against the ledger on every call (see
 // spend.js), so this file needs its own data dir like every other test —
@@ -404,7 +405,7 @@ test('a turn that ends on max_tokens with no text still produces an answer', asy
   assert.match(text, /ten ideas/);
 });
 
-test('the closing pass asks without tools, so it cannot delegate again', async () => {
+test('the closing pass switches tool calls off without removing the tools', async () => {
   const calls = [];
   const anthropic = {
     messages: {
@@ -430,7 +431,8 @@ test('the closing pass asks without tools, so it cannot delegate again', async (
   await runAgent({ anthropic, agents, agentId: 'boss', messages: [{ role: 'user', content: 'Go.' }] });
 
   assert.ok(calls[0].tools?.length, 'the first call offers delegation tools');
-  assert.equal(calls[1].tools, undefined, 'the closing call offers none — it must answer, not delegate');
+  assert.deepEqual(calls[1].tool_choice, { type: 'none' }, 'the closing call must answer, not delegate');
+  assert.deepEqual(calls[1].tools, calls[0].tools, 'and the list is unchanged, or Claude 5.6 refuses its own earlier thinking');
   assert.match(
     JSON.stringify(calls[1].messages.at(-1)),
     /using what you already have/,
@@ -613,4 +615,41 @@ test('adaptive thinking is on, so effort has something to scale', async () => {
   await runAgent({ anthropic, agents: AGENTS, agentId: 'test_agent', messages: [{ role: 'user', content: 'hi' }] });
 
   assert.deepEqual(seen.thinking, { type: 'adaptive' });
+});
+
+// --- What the Claude 5.6 models changed --------------------------------------
+
+const solo = { solo: { id: 'solo', title: 'Solo', department: 'T', reportsTo: null, reports: [], systemPrompt: 'x' } };
+const usage = { input_tokens: 1, output_tokens: 1 };
+
+test('thinking gets room on top of the answer ceiling, on every Claude call', async () => {
+  const sent = [];
+  const anthropic = { messages: { create: async (p) => { sent.push(p); return textResponse('ok', usage); } } };
+  await createMessage(anthropic, MODELS.frontier, { max_tokens: 200, effort: 'low', messages: [{ role: 'user', content: 'verdict?' }] });
+  assert.ok(sent[0].max_tokens >= 2000, `a 200-token verdict needs room to think first, got ${sent[0].max_tokens}`);
+  assert.deepEqual(sent[0].output_config, { effort: 'low' });
+});
+
+test('a search that pauses part-way is resumed, not taken as the answer', async () => {
+  const sent = [];
+  const paused = [{ type: 'text', text: 'Looking...' }, { type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: 'q' } }];
+  const anthropic = {
+    messages: {
+      create: async (p) => {
+        sent.push({ ...p, messages: [...p.messages] });
+        return sent.length === 1 ? { stop_reason: 'pause_turn', content: paused, usage } : textResponse('The finding.', usage);
+      },
+    },
+  };
+  const { text } = await runAgent({ anthropic, agents: solo, agentId: 'solo', messages: [{ role: 'user', content: 'find it' }] });
+  assert.equal(text, 'The finding.');
+  assert.deepEqual(sent[1].messages.at(-1), { role: 'assistant', content: paused });
+});
+
+test('a refusal is said plainly and not retried', async () => {
+  let calls = 0;
+  const anthropic = { messages: { create: async () => { calls += 1; return { stop_reason: 'refusal', stop_details: { category: 'bio' }, content: [], usage }; } } };
+  const { text } = await runAgent({ anthropic, agents: solo, agentId: 'solo', messages: [{ role: 'user', content: 'x' }] });
+  assert.match(text, /safety checks declined this one \(bio\)/);
+  assert.equal(calls, 1);
 });

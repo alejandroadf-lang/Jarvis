@@ -125,7 +125,7 @@ const TEAM = {
   lead: { id: 'lead', title: 'Lead', department: 'Studio', reportsTo: null, reports: ['researcher', 'writer'], systemPrompt: 'You lead.' },
   researcher: {
     id: 'researcher', title: 'Researcher', department: 'Studio', reportsTo: 'lead', reports: [], xSearch: true,
-    serverTools: [{ type: 'web_search_20260209', name: 'web_search' }], systemPrompt: 'You research.',
+    serverTools: [{ type: 'web_search_20260318', name: 'web_search' }], systemPrompt: 'You research.',
   },
   writer: { id: 'writer', title: 'Writer', department: 'Studio', reportsTo: 'lead', reports: [], systemPrompt: 'You write.' },
 };

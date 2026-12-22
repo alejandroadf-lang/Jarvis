@@ -136,6 +136,7 @@ The page being on the right topic is not support. If the claim contains a figure
     const spec = leafSpec() || MODELS.frontier;
     const response = await createMessage(anthropic, spec, {
       max_tokens: 200,
+      effort: 'low',
       system: 'You check claims against sources. You are literal and you do not give benefit of the doubt.',
       messages: [{ role: 'user', content: prompt }],
     });

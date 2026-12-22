@@ -20,7 +20,7 @@
 // tool the company owns. The comment above this block warns that a stale type
 // is "a 400 that names a field nobody set" — it was right, just not watched.
 export const WEB_SEARCH = {
-  type: 'web_search_20260209',
+  type: 'web_search_20260318',
   name: 'web_search',
   // Read at call time, like the model prices in models.js and for the same
   // reason: a number the founder may want to move is a variable to change,
@@ -30,7 +30,7 @@ export const WEB_SEARCH = {
   },
 };
 export const WEB_FETCH = {
-  type: 'web_fetch_20260209',
+  type: 'web_fetch_20260318',
   name: 'web_fetch',
   get max_uses() {
     return numberFromEnv('FETCH_MAX_USES', 10);
